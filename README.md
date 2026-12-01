@@ -115,6 +115,16 @@ Datheon_Python_Internship/
 
 ---
 
+## Automated Tests
+
+Run the unit test suite covering Tasks 1–4 using the Python standard library `unittest` runner:
+
+```bash
+python -m unittest discover -s tests -p "test_*.py" -v
+```
+
+---
+
 ## Submission Details
 
 - **Program:** Datheon Python Programming Internship
