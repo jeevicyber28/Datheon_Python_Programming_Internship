@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+task3_file_organizer/test_sandbox/
