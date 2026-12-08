@@ -37,6 +37,9 @@ class TestHangman(unittest.TestCase):
         ok_multi, _ = hangman.validate_guess("ab", set())
         self.assertFalse(ok_multi)
 
+        ok_non_ascii, _ = hangman.validate_guess("é", set())
+        self.assertFalse(ok_non_ascii)
+
     def test_load_word_list_from_file_and_fallback(self):
         words = hangman.load_word_list(str(ROOT / "task1_hangman" / "words.txt"))
         self.assertGreater(len(words), 0)
@@ -76,6 +79,21 @@ class TestPortfolioTracker(unittest.TestCase):
             self.assertEqual(rows[1][1], "MSFT")
             self.assertEqual(rows[-1][1], "PORTFOLIO_TOTAL")
 
+    def test_portfolio_rejects_invalid_inputs_and_handles_empty_summary(self):
+        tracker = PortfolioTracker()
+        self.assertEqual(tracker.get_summary_metrics()["total_profit_loss_pct"], 0.0)
+        with self.assertRaises(ValueError):
+            tracker.add_holding("", 5, 100.0)
+        with self.assertRaises(ValueError):
+            tracker.add_holding("AAPL", 0, 100.0)
+        with self.assertRaises(ValueError):
+            tracker.add_holding("AAPL", -2, 100.0)
+        with self.assertRaises(ValueError):
+            tracker.add_holding("AAPL", 2, -10.0)
+        tracker.add_holding("AAPL", 2, 100.0)
+        with self.assertRaises(ValueError):
+            tracker.update_price("AAPL", -1.0)
+
 
 class TestFileOrganizer(unittest.TestCase):
     def test_dry_run_and_collision_handling(self):
@@ -100,6 +118,10 @@ class TestFileOrganizer(unittest.TestCase):
             self.assertTrue((base / "Images" / "photo.png").exists())
             self.assertTrue((base / "Others" / "unknown.xyz").exists())
 
+    def test_organizer_rejects_missing_directory(self):
+        with self.assertRaises(ValueError):
+            organize_directory(str(ROOT / "nonexistent_sandbox_dir"))
+
 
 class TestChatbot(unittest.TestCase):
     def test_intent_matching_and_exit(self):
@@ -114,6 +136,11 @@ class TestChatbot(unittest.TestCase):
         self.assertTrue(bot.is_exit_command("exit", "bye"))
         self.assertTrue(bot.is_exit_command(None, "quit"))
         self.assertFalse(bot.is_exit_command("greeting", "hello"))
+
+        tag_empty, msg_empty = bot.match_intent("   !!!   ")
+        self.assertIsNone(tag_empty)
+        self.assertIn("Please type", msg_empty)
+        self.assertEqual(bot.normalize_input(None), "")
 
 
 if __name__ == "__main__":
