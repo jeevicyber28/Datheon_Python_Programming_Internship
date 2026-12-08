@@ -108,7 +108,7 @@ def validate_guess(guess: str, guessed_letters: Set[str]) -> Tuple[bool, str]:
     cleaned = guess.strip().upper()
     if len(cleaned) != 1:
         return False, "Please enter a single alphabetical character."
-    if not cleaned.isalpha():
+    if not ("A" <= cleaned <= "Z"):
         return False, "Invalid input! Only letters (A-Z) are permitted."
     if cleaned in guessed_letters:
         return False, f"You already guessed '{cleaned}'. Duplicate guess - no penalty deducted!"
@@ -127,7 +127,7 @@ def play_game(secret_word: str, max_mistakes: int = 6) -> bool:
     print(f"Guess the hidden word letter-by-letter. You have {max_mistakes} attempts allowed.\n")
 
     while mistakes < max_mistakes:
-        print(GALLOWS_STAGES[mistakes])
+        print(GALLOWS_STAGES[min(mistakes, len(GALLOWS_STAGES) - 1)])
         print(f"Word: {get_masked_word(secret_word, guessed_letters)}")
         print(f"Guessed Letters: {', '.join(sorted(guessed_letters)) if guessed_letters else 'None'}")
         print(f"Mistakes remaining: {max_mistakes - mistakes}")
@@ -153,7 +153,7 @@ def play_game(secret_word: str, max_mistakes: int = 6) -> bool:
         if guessed_char in secret_word:
             print(f"-> Good job! '{guessed_char}' is in the word.")
             if is_word_guessed(secret_word, guessed_letters):
-                print(GALLOWS_STAGES[mistakes])
+                print(GALLOWS_STAGES[min(mistakes, len(GALLOWS_STAGES) - 1)])
                 print("\n" + "*" * 50)
                 print(f"  VICTORY! You guessed the word: {secret_word}")
                 print("*" * 50)
@@ -162,7 +162,7 @@ def play_game(secret_word: str, max_mistakes: int = 6) -> bool:
             mistakes += 1
             print(f"-> Sorry, '{guessed_char}' is NOT in the word.")
 
-    print(GALLOWS_STAGES[mistakes])
+    print(GALLOWS_STAGES[min(mistakes, len(GALLOWS_STAGES) - 1)])
     print("\n" + "x" * 50)
     print(f"  DEFEAT! You ran out of attempts.")
     print(f"  The correct word was: {secret_word}")

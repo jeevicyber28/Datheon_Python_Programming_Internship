@@ -43,6 +43,8 @@ class RuleBasedChatbot:
 
     def normalize_input(self, text: str) -> str:
         """Lowercases text, trims whitespaces, and removes excessive punctuation."""
+        if not isinstance(text, str):
+            return ""
         return re.sub(r"[^\w\s]", " ", text.lower()).strip()
 
     def match_intent(self, user_message: str) -> Tuple[Optional[str], Optional[str]]:

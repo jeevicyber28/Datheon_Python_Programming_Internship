@@ -1,15 +1,36 @@
 import csv
+import math
 import os
 from datetime import datetime
+from pathlib import Path
 from typing import Dict, List, Optional
+
+
+def _validate_positive_number(value: float, field_name: str, allow_zero: bool = False) -> float:
+    num = float(value)
+    if not math.isfinite(num):
+        raise ValueError(f"{field_name} must be a finite number.")
+    if allow_zero:
+        if num < 0:
+            raise ValueError(f"{field_name} cannot be negative.")
+    elif num <= 0:
+        raise ValueError(f"{field_name} must be greater than zero.")
+    return num
 
 
 class Holding:
     def __init__(self, symbol: str, shares: float, buy_price: float, current_price: Optional[float] = None):
-        self.symbol = symbol.upper().strip()
-        self.shares = float(shares)
-        self.buy_price = float(buy_price)
-        self.current_price = float(current_price) if current_price is not None else self.buy_price
+        cleaned_symbol = str(symbol).upper().strip()
+        if not cleaned_symbol:
+            raise ValueError("Ticker symbol cannot be empty.")
+        self.symbol = cleaned_symbol
+        self.shares = _validate_positive_number(shares, "shares", allow_zero=False)
+        self.buy_price = _validate_positive_number(buy_price, "buy_price", allow_zero=True)
+        self.current_price = (
+            _validate_positive_number(current_price, "current_price", allow_zero=True)
+            if current_price is not None
+            else self.buy_price
+        )
 
     @property
     def total_invested(self) -> float:
@@ -54,19 +75,25 @@ class PortfolioTracker:
             print(f"Warning: Could not read market data from {csv_filepath}: {e}")
 
     def add_holding(self, symbol: str, shares: float, buy_price: float, current_price: Optional[float] = None) -> Holding:
-        sym = symbol.upper().strip()
+        sym = str(symbol).upper().strip()
+        if not sym:
+            raise ValueError("Ticker symbol cannot be empty.")
+        valid_shares = _validate_positive_number(shares, "shares", allow_zero=False)
+        valid_buy_price = _validate_positive_number(buy_price, "buy_price", allow_zero=True)
         if current_price is None:
-            current_price = self.market_prices.get(sym, buy_price)
+            current_price = self.market_prices.get(sym, valid_buy_price)
+        else:
+            current_price = _validate_positive_number(current_price, "current_price", allow_zero=True)
 
         if sym in self.holdings:
             existing = self.holdings[sym]
-            new_shares = existing.shares + shares
+            new_shares = existing.shares + valid_shares
             # Weighted average buy price
-            new_buy_price = ((existing.shares * existing.buy_price) + (shares * buy_price)) / new_shares
+            new_buy_price = ((existing.shares * existing.buy_price) + (valid_shares * valid_buy_price)) / new_shares
             holding = Holding(sym, new_shares, new_buy_price, current_price)
             self.holdings[sym] = holding
         else:
-            holding = Holding(sym, shares, buy_price, current_price)
+            holding = Holding(sym, valid_shares, valid_buy_price, current_price)
             self.holdings[sym] = holding
         return self.holdings[sym]
 
@@ -78,9 +105,10 @@ class PortfolioTracker:
         return False
 
     def update_price(self, symbol: str, new_price: float) -> bool:
-        sym = symbol.upper().strip()
+        sym = str(symbol).upper().strip()
+        valid_price = _validate_positive_number(new_price, "new_price", allow_zero=True)
         if sym in self.holdings:
-            self.holdings[sym].current_price = float(new_price)
+            self.holdings[sym].current_price = valid_price
             return True
         return False
 
@@ -105,7 +133,9 @@ class PortfolioTracker:
         ]
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-        file_exists = os.path.exists(output_path)
+        out_parent = Path(output_path).parent
+        if str(out_parent):
+            out_parent.mkdir(parents=True, exist_ok=True)
         with open(output_path, mode="w", newline="", encoding="utf-8") as f:
             writer = csv.writer(f)
             writer.writerow(fieldnames)

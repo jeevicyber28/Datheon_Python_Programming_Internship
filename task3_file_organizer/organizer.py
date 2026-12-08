@@ -2,7 +2,7 @@ import argparse
 import os
 import shutil
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List
 
 EXTENSION_CATEGORIES: Dict[str, str] = {
     # Documents
@@ -92,8 +92,8 @@ def organize_directory(target_path: str, dry_run: bool = False) -> Dict[str, int
     # Use scandir for optimal OS filesystem performance
     with os.scandir(target) as entries:
         for entry in entries:
-            # Skip subdirectories and category folders
-            if not entry.is_file():
+            # Skip subdirectories, category folders, and symbolic links
+            if not entry.is_file(follow_symlinks=False):
                 continue
 
             file_path = Path(entry.path)
