@@ -60,7 +60,11 @@ class RuleBasedChatbot:
             tag = intent.get("tag", "general")
             patterns = intent.get("patterns", [])
             for pattern in patterns:
-                if re.search(pattern, normalized, re.IGNORECASE):
+                try:
+                    matched = re.search(pattern, normalized, re.IGNORECASE)
+                except re.error:
+                    continue
+                if matched:
                     responses = intent.get("responses", [])
                     return tag, random.choice(responses) if responses else "Understood."
 
@@ -76,7 +80,7 @@ class RuleBasedChatbot:
     def is_exit_command(self, tag: Optional[str], raw_text: str) -> bool:
         if tag == "exit":
             return True
-        return raw_text.strip().lower() in ("bye", "exit", "quit", "q")
+        return (raw_text or "").strip().lower() in ("bye", "exit", "quit", "q")
 
     def run_interactive(self) -> None:
         print("\n" + "=" * 60)

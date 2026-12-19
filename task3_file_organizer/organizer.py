@@ -54,12 +54,13 @@ def get_unique_destination(destination_dir: Path, filename: str) -> Path:
     Collision resolver: If a file already exists at the destination,
     appends an incremented index like 'filename_1.ext' instead of overwriting.
     """
-    dest = destination_dir / filename
+    safe_name = Path(filename).name
+    dest = destination_dir / safe_name
     if not dest.exists():
         return dest
 
-    stem = Path(filename).stem
-    suffix = Path(filename).suffix
+    stem = Path(safe_name).stem
+    suffix = Path(safe_name).suffix
     counter = 1
     while True:
         candidate = destination_dir / f"{stem}_{counter}{suffix}"

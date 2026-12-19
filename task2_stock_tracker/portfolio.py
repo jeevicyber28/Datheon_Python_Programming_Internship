@@ -68,7 +68,9 @@ class PortfolioTracker:
                     price_str = row.get("Price", "") or row.get("CurrentPrice", "")
                     if symbol and price_str:
                         try:
-                            self.market_prices[symbol] = float(price_str)
+                            self.market_prices[symbol] = _validate_positive_number(
+                                price_str, "price", allow_zero=True
+                            )
                         except ValueError:
                             pass
         except Exception as e:
