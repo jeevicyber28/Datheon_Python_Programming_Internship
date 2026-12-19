@@ -82,7 +82,11 @@ def load_word_list(filepath: str) -> List[str]:
     if os.path.exists(filepath):
         try:
             with open(filepath, "r", encoding="utf-8") as f:
-                words = [line.strip().upper() for line in f if line.strip().isalpha()]
+                words = [
+                    line.strip().upper()
+                    for line in f
+                    if line.strip().isascii() and line.strip().isalpha()
+                ]
             if words:
                 return words
         except Exception:
@@ -92,12 +96,14 @@ def load_word_list(filepath: str) -> List[str]:
 
 def get_masked_word(secret_word: str, guessed_letters: Set[str]) -> str:
     """Return the masked word representation (e.g. '_ A _ H E O N')."""
-    return " ".join([letter if letter in guessed_letters else "_" for letter in secret_word])
+    normalized_guesses = {letter.upper() for letter in guessed_letters}
+    return " ".join([letter if letter in normalized_guesses else "_" for letter in secret_word.upper()])
 
 
 def is_word_guessed(secret_word: str, guessed_letters: Set[str]) -> bool:
     """Check if all unique letters in the secret word have been guessed."""
-    return set(secret_word).issubset(guessed_letters)
+    normalized_guesses = {letter.upper() for letter in guessed_letters}
+    return set(secret_word.upper()).issubset(normalized_guesses)
 
 
 def validate_guess(guess: str, guessed_letters: Set[str]) -> Tuple[bool, str]:
