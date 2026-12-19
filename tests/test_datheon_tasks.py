@@ -22,6 +22,13 @@ class TestHangman(unittest.TestCase):
         self.assertEqual(hangman.get_masked_word("PYTHON", {"P", "O"}), "P _ _ _ O _")
         self.assertFalse(hangman.is_word_guessed("PYTHON", {"P", "O"}))
         self.assertTrue(hangman.is_word_guessed("PYTHON", set("PYTHON")))
+        self.assertTrue(hangman.is_word_guessed("python", set("PYTHON")))
+        self.assertEqual(hangman.get_masked_word("python", {"p", "o"}), "P _ _ _ O _")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            wl = Path(tmp) / "words.txt"
+            wl.write_text("café\npython\n", encoding="utf-8")
+            self.assertEqual(hangman.load_word_list(str(wl)), ["PYTHON"])
 
     def test_validate_guess_rules(self):
         ok, msg = hangman.validate_guess("a", set())
@@ -94,6 +101,12 @@ class TestPortfolioTracker(unittest.TestCase):
         with self.assertRaises(ValueError):
             tracker.update_price("AAPL", -1.0)
 
+        with tempfile.TemporaryDirectory() as tmp:
+            bad_csv = Path(tmp) / "market.csv"
+            bad_csv.write_text("Symbol,Price\nGOOD,123.5\nNEG,-50\nNAN,nan\nINF,inf\n", encoding="utf-8")
+            tracker.load_market_prices(str(bad_csv))
+            self.assertEqual(tracker.market_prices, {"GOOD": 123.5})
+
 
 class TestFileOrganizer(unittest.TestCase):
     def test_dry_run_and_collision_handling(self):
@@ -111,6 +124,8 @@ class TestFileOrganizer(unittest.TestCase):
             (base / "Documents" / "notes.txt").write_text("existing", encoding="utf-8")
             unique = get_unique_destination(base / "Documents", "notes.txt")
             self.assertEqual(unique.name, "notes_1.txt")
+            safe_dest = get_unique_destination(base / "Documents", "../escaped.txt")
+            self.assertEqual(safe_dest.parent, base / "Documents")
 
             real = organize_directory(str(base), dry_run=False)
             self.assertEqual(real["errors"], 0)
@@ -141,6 +156,9 @@ class TestChatbot(unittest.TestCase):
         self.assertIsNone(tag_empty)
         self.assertIn("Please type", msg_empty)
         self.assertEqual(bot.normalize_input(None), "")
+        self.assertFalse(bot.is_exit_command(None, None))
+        bot.intents = [{"tag": "bad", "patterns": ["[unclosed"], "responses": ["nope"]}, {"tag": "ok", "patterns": [r"\bping\b"], "responses": ["pong"]}]
+        self.assertEqual(bot.match_intent("ping"), ("ok", "pong"))
 
 
 if __name__ == "__main__":
