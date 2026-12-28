@@ -15,9 +15,11 @@ class RuleBasedChatbot:
 
     def load_intents_from_json(self, filepath: str) -> None:
         try:
-            with open(filepath, "r", encoding="utf-8") as f:
+            with open(filepath, "r", encoding="utf-8-sig") as f:
                 data = json.load(f)
-                self.intents = data.get("intents", [])
+            if not isinstance(data, dict) or not isinstance(data.get("intents"), list):
+                raise ValueError("Expected JSON object with an 'intents' list.")
+            self.intents = [item for item in data["intents"] if isinstance(item, dict)]
         except Exception as e:
             print(f"Warning: Failed to load intents file: {e}. Using fallback dataset.")
             self._load_fallback_intents()
@@ -57,9 +59,15 @@ class RuleBasedChatbot:
             return None, "Please type a question or command."
 
         for intent in self.intents:
+            if not isinstance(intent, dict):
+                continue
             tag = intent.get("tag", "general")
             patterns = intent.get("patterns", [])
+            if not isinstance(patterns, list):
+                continue
             for pattern in patterns:
+                if not isinstance(pattern, str):
+                    continue
                 try:
                     matched = re.search(pattern, normalized, re.IGNORECASE)
                 except re.error:
