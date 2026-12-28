@@ -3,10 +3,12 @@ import math
 import os
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, Optional
 
 
 def _validate_positive_number(value: float, field_name: str, allow_zero: bool = False) -> float:
+    if isinstance(value, bool):
+        raise ValueError(f"{field_name} must be a numeric value, not bool.")
     num = float(value)
     if not math.isfinite(num):
         raise ValueError(f"{field_name} must be a finite number.")
@@ -59,13 +61,13 @@ class PortfolioTracker:
             self.load_market_prices(market_data_path)
 
     def load_market_prices(self, csv_filepath: str) -> None:
-        """Loads benchmark market prices from a CSV file."""
+        """Loads benchmark market prices from a CSV file (handles UTF-8 BOM)."""
         try:
-            with open(csv_filepath, mode="r", encoding="utf-8") as f:
+            with open(csv_filepath, mode="r", encoding="utf-8-sig", newline="") as f:
                 reader = csv.DictReader(f)
                 for row in reader:
-                    symbol = row.get("Symbol", "").strip().upper()
-                    price_str = row.get("Price", "") or row.get("CurrentPrice", "")
+                    symbol = (row.get("Symbol") or "").strip().upper()
+                    price_str = (row.get("Price") or row.get("CurrentPrice") or "").strip()
                     if symbol and price_str:
                         try:
                             self.market_prices[symbol] = _validate_positive_number(
@@ -90,7 +92,6 @@ class PortfolioTracker:
         if sym in self.holdings:
             existing = self.holdings[sym]
             new_shares = existing.shares + valid_shares
-            # Weighted average buy price
             new_buy_price = ((existing.shares * existing.buy_price) + (valid_shares * valid_buy_price)) / new_shares
             holding = Holding(sym, new_shares, new_buy_price, current_price)
             self.holdings[sym] = holding
@@ -154,7 +155,6 @@ class PortfolioTracker:
                     f"{h.profit_loss_percentage:.2f}%"
                 ])
 
-            # Summary row
             metrics = self.get_summary_metrics()
             writer.writerow([
                 now_str,
@@ -205,7 +205,6 @@ def interactive_cli():
     csv_dataset = os.path.join(base_dir, "sp500_tickers.csv")
     tracker = PortfolioTracker(csv_dataset)
 
-    # Pre-populate with realistic starter holdings
     tracker.add_holding("AAPL", 15, 185.00)
     tracker.add_holding("MSFT", 10, 390.00)
     tracker.add_holding("NVDA", 25, 110.00)
