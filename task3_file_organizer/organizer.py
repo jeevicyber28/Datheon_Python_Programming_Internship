@@ -54,7 +54,11 @@ def get_unique_destination(destination_dir: Path, filename: str) -> Path:
     Collision resolver: If a file already exists at the destination,
     appends an incremented index like 'filename_1.ext' instead of overwriting.
     """
+    if not isinstance(filename, str):
+        raise ValueError("filename must be a non-empty string.")
     safe_name = Path(filename).name
+    if not safe_name or safe_name in (".", ".."):
+        raise ValueError(f"Invalid filename for destination path: {filename!r}")
     dest = destination_dir / safe_name
     if not dest.exists():
         return dest
@@ -78,7 +82,6 @@ def organize_directory(target_path: str, dry_run: bool = False) -> Dict[str, int
     if not target.exists() or not target.is_dir():
         raise ValueError(f"Target path '{target_path}' is not a valid directory.")
 
-    # All known category folder names so we don't accidentally move category folders
     category_folder_names = set(EXTENSION_CATEGORIES.values()) | {"Others"}
 
     summary: Dict[str, int] = {cat: 0 for cat in category_folder_names}
@@ -90,17 +93,14 @@ def organize_directory(target_path: str, dry_run: bool = False) -> Dict[str, int
     print("=" * 60)
     print(f"Scanning target directory: {target}\n")
 
-    # Use scandir for optimal OS filesystem performance
     with os.scandir(target) as entries:
         for entry in entries:
-            # Skip subdirectories, category folders, and symbolic links
             if not entry.is_file(follow_symlinks=False):
                 continue
 
             file_path = Path(entry.path)
             ext = file_path.suffix.lower()
 
-            # Determine category
             category = EXTENSION_CATEGORIES.get(ext, "Others")
             dest_dir = target / category
 
@@ -125,7 +125,6 @@ def organize_directory(target_path: str, dry_run: bool = False) -> Dict[str, int
                 print(err_msg)
                 errors.append(err_msg)
 
-    # Print summary
     print("\n" + "-" * 60)
     print("EXECUTION SUMMARY:")
     for cat, count in sorted(summary.items()):
