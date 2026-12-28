@@ -111,12 +111,15 @@ def validate_guess(guess: str, guessed_letters: Set[str]) -> Tuple[bool, str]:
     Validate user input:
     Returns (is_valid, error_message).
     """
+    if not isinstance(guess, str):
+        return False, "Please enter a single alphabetical character."
     cleaned = guess.strip().upper()
     if len(cleaned) != 1:
         return False, "Please enter a single alphabetical character."
     if not ("A" <= cleaned <= "Z"):
         return False, "Invalid input! Only letters (A-Z) are permitted."
-    if cleaned in guessed_letters:
+    normalized_guesses = {str(letter).upper() for letter in guessed_letters}
+    if cleaned in normalized_guesses:
         return False, f"You already guessed '{cleaned}'. Duplicate guess - no penalty deducted!"
     return True, ""
 
@@ -170,7 +173,7 @@ def play_game(secret_word: str, max_mistakes: int = 6) -> bool:
 
     print(GALLOWS_STAGES[min(mistakes, len(GALLOWS_STAGES) - 1)])
     print("\n" + "x" * 50)
-    print(f"  DEFEAT! You ran out of attempts.")
+    print("  DEFEAT! You ran out of attempts.")
     print(f"  The correct word was: {secret_word}")
     print("x" * 50)
     return False
