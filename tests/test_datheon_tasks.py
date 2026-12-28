@@ -38,6 +38,12 @@ class TestHangman(unittest.TestCase):
         ok_dup, _ = hangman.validate_guess("A", {"A"})
         self.assertFalse(ok_dup)
 
+        ok_dup_lower, _ = hangman.validate_guess("A", {"a"})
+        self.assertFalse(ok_dup_lower)
+
+        ok_none, _ = hangman.validate_guess(None, set())
+        self.assertFalse(ok_none)
+
         ok_num, _ = hangman.validate_guess("5", set())
         self.assertFalse(ok_num)
 
@@ -86,7 +92,7 @@ class TestPortfolioTracker(unittest.TestCase):
             self.assertEqual(rows[1][1], "MSFT")
             self.assertEqual(rows[-1][1], "PORTFOLIO_TOTAL")
 
-    def test_portfolio_rejects_invalid_inputs_and_handles_empty_summary(self):
+    def test_portfolio_rejects_invalid_inputs_and_handles_bom_csv(self):
         tracker = PortfolioTracker()
         self.assertEqual(tracker.get_summary_metrics()["total_profit_loss_pct"], 0.0)
         with self.assertRaises(ValueError):
@@ -94,16 +100,20 @@ class TestPortfolioTracker(unittest.TestCase):
         with self.assertRaises(ValueError):
             tracker.add_holding("AAPL", 0, 100.0)
         with self.assertRaises(ValueError):
+            tracker.add_holding("AAPL", True, 100.0)
+        with self.assertRaises(ValueError):
             tracker.add_holding("AAPL", -2, 100.0)
         with self.assertRaises(ValueError):
             tracker.add_holding("AAPL", 2, -10.0)
         tracker.add_holding("AAPL", 2, 100.0)
         with self.assertRaises(ValueError):
             tracker.update_price("AAPL", -1.0)
+        with self.assertRaises(ValueError):
+            Holding("AAPL", 1, False)
 
         with tempfile.TemporaryDirectory() as tmp:
             bad_csv = Path(tmp) / "market.csv"
-            bad_csv.write_text("Symbol,Price\nGOOD,123.5\nNEG,-50\nNAN,nan\nINF,inf\n", encoding="utf-8")
+            bad_csv.write_text("Symbol,Price\nGOOD,123.5\nNEG,-50\nNAN,nan\nINF,inf\n", encoding="utf-8-sig")
             tracker.load_market_prices(str(bad_csv))
             self.assertEqual(tracker.market_prices, {"GOOD": 123.5})
 
@@ -127,6 +137,11 @@ class TestFileOrganizer(unittest.TestCase):
             safe_dest = get_unique_destination(base / "Documents", "../escaped.txt")
             self.assertEqual(safe_dest.parent, base / "Documents")
 
+            with self.assertRaises(ValueError):
+                get_unique_destination(base / "Documents", "..")
+            with self.assertRaises(ValueError):
+                get_unique_destination(base / "Documents", "")
+
             real = organize_directory(str(base), dry_run=False)
             self.assertEqual(real["errors"], 0)
             self.assertTrue((base / "Documents" / "notes_1.txt").exists())
@@ -139,7 +154,7 @@ class TestFileOrganizer(unittest.TestCase):
 
 
 class TestChatbot(unittest.TestCase):
-    def test_intent_matching_and_exit(self):
+    def test_intent_matching_and_malformed_shapes(self):
         bot = RuleBasedChatbot(str(ROOT / "task4_chatbot" / "intents.json"))
         tag, resp = bot.match_intent("Hi there!")
         self.assertIsNotNone(tag)
@@ -157,8 +172,18 @@ class TestChatbot(unittest.TestCase):
         self.assertIn("Please type", msg_empty)
         self.assertEqual(bot.normalize_input(None), "")
         self.assertFalse(bot.is_exit_command(None, None))
-        bot.intents = [{"tag": "bad", "patterns": ["[unclosed"], "responses": ["nope"]}, {"tag": "ok", "patterns": [r"\bping\b"], "responses": ["pong"]}]
+        bot.intents = [
+            "bad-entry",
+            {"tag": "bad", "patterns": ["[unclosed", 123], "responses": ["nope"]},
+            {"tag": "ok", "patterns": [r"\bping\b"], "responses": ["pong"]},
+        ]
         self.assertEqual(bot.match_intent("ping"), ("ok", "pong"))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bom_json = Path(tmp) / "intents.json"
+            bom_json.write_text('{"intents": [{"tag": "hi", "patterns": ["\\\\bhello\\\\b"], "responses": ["yo"]}]}', encoding="utf-8-sig")
+            bom_bot = RuleBasedChatbot(str(bom_json))
+            self.assertEqual(bom_bot.match_intent("hello"), ("hi", "yo"))
 
 
 if __name__ == "__main__":
